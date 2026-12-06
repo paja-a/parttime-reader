@@ -629,6 +629,11 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .char-badge.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
     body[data-theme="eink"] .char-badge {
       background: #FFFFFF;
       color: #000000;
@@ -1776,6 +1781,10 @@
           title: '상시대기 · 당일 수시 요청 슬롯',
           desc: '화·수·목(10:00~16:30) 출근 후 현장에서 급하게 배정되는 카드뉴스, 안내문, 단발성 원고 등을 정기 연재보다 먼저 처리하는 최우선 슬롯입니다.'
         },
+        '분량보완대기': {
+          title: '분량보완대기 · 공백 제외 1,500자+ 보강 예정',
+          desc: '1차 초고 작성과 문장 교정은 마쳤으나, 정기 연재 필수 기준인 공백 미포함(제외) 1,500자 이상을 채우기 위해 중간 단락 보강이 예정된 원고입니다.'
+        },
         '마무리확인': {
           title: '마무리확인 · 제출 직전 최종 점검',
           desc: '초고 작성과 문장 호응 교정까지 완료되었으며, 마무리 대안 문장 중 최종 선택만 남긴 상태입니다.'
@@ -1786,7 +1795,7 @@
         },
         '교정완료': {
           title: '교정완료 · 제출 가능 확정본',
-          desc: '주술 호응, 중복 어휘, 시점 검증, 분량 밸런스(1,250~1,550자) 검토를 모두 마쳐 바로 복사·제출할 수 있는 원고입니다.'
+          desc: '공백 미포함 1,500자 이상 기준 충족 및 주술 호응, 중복 어휘, 시점 검증을 모두 마쳐 바로 복사·제출할 수 있는 원고입니다.'
         },
         '제출완료': {
           title: '제출완료 · 전달 마감 원고',
@@ -2154,12 +2163,14 @@
       }
 
       function computeBodyStats(cleanBody) {
+        var fullNoSpaces = cleanBody.replace(/\s+/g, '').length;
         var lines = cleanBody.split('\n');
         var contentLines = [];
         for (var i = 0; i < lines.length; i++) {
           var t = lines[i].trim();
           if (!t) continue;
           if (/^#\S+/.test(t)) continue;
+          if (/^출처\s*:/.test(t)) continue;
           if (/^\d{1,2}\/\d{1,2}\s+[월화수목금토일]$/.test(t)) {
             if (i + 1 < lines.length && lines[i + 1].trim() && lines[i + 1].trim().length <= 42) {
               i++;
@@ -2173,6 +2184,7 @@
         var noSpaces = proseOnly.replace(/\s+/g, '').length;
         var paragraphs = contentLines.length;
         return {
+          fullNoSpaces: fullNoSpaces,
           withSpaces: withSpaces,
           noSpaces: noSpaces,
           paragraphs: paragraphs
@@ -2287,13 +2299,17 @@
         document.getElementById('doc-list').innerHTML = filtered.map(function (d) {
           var isSelected = d.path === userState.selectedDocPath;
           var stCls = /완료/.test(d.status) ? 'work-status done' : 'work-status in-progress';
+          var diff = 1500 - d.stats.fullNoSpaces;
+          var lenLabel = d.isReq
+            ? ('공백제외 ' + d.stats.fullNoSpaces.toLocaleString() + '자')
+            : ('공백제외 ' + d.stats.fullNoSpaces.toLocaleString() + '자' + (diff > 0 ? ' (-' + diff.toLocaleString() + '자)' : ' (충족)'));
           return '<button type="button" class="work-entry' + (isSelected ? ' selected' : '') + '" data-open-doc="' + escapeHtml(d.path) + '">' +
             '<span class="work-num">' + escapeHtml(d.shortDate) + '</span>' +
             '<span class="work-title">' + escapeHtml(d.title) + '</span>' +
             '<span class="' + stCls + '">' + escapeHtml(d.status) + '</span>' +
             '<div class="work-details">' +
               '<span class="work-part-chip">' + escapeHtml(d.category) + '</span>' +
-              '<span>공백포함 ' + d.stats.withSpaces.toLocaleString() + '자 · ' + d.stats.paragraphs + '문단</span>' +
+              '<span>' + escapeHtml(lenLabel) + ' · ' + d.stats.paragraphs + '문단</span>' +
             '</div>' +
           '</button>';
         }).join('');
@@ -2312,13 +2328,17 @@
         userState.selectedDocPath = doc.path;
         document.getElementById('reader-top-title').textContent = doc.title;
 
-        var inTargetRange = doc.stats.withSpaces >= 1200 && doc.stats.withSpaces <= 1650;
-        var rangeNote = doc.isReq ? '수시업무' : (inTargetRange ? '권장 분량 적정' : '분량 확인');
+        var diff = 1500 - doc.stats.fullNoSpaces;
+        var meetsTarget = doc.isReq || diff <= 0;
+        var statusNote = doc.isReq
+          ? '수시업무'
+          : (meetsTarget ? '1,500자 충족' : ('-' + diff.toLocaleString() + '자 부족'));
+        var badgeCls = meetsTarget ? 'char-badge' : 'char-badge warn';
 
         document.getElementById('char-metrics-bar').innerHTML =
-          '<span class="char-badge">공백 포함 ' + doc.stats.withSpaces.toLocaleString() + '자</span>' +
-          '<span>공백 제외 ' + doc.stats.noSpaces.toLocaleString() + '자</span>' +
-          '<span>· ' + doc.stats.paragraphs + '문단 (' + rangeNote + ')</span>';
+          '<span class="' + badgeCls + '">공백 제외 ' + doc.stats.fullNoSpaces.toLocaleString() + '자 (' + escapeHtml(statusNote) + ')</span>' +
+          '<span>순수본문 ' + doc.stats.noSpaces.toLocaleString() + '자</span>' +
+          '<span>· 공백포함 ' + doc.stats.withSpaces.toLocaleString() + '자 · ' + doc.stats.paragraphs + '문단</span>';
 
         var refHtml = '';
         if (doc.refUrl && /^https?:\/\//.test(doc.refUrl)) {
