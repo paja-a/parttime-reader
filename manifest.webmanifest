@@ -1,0 +1,18 @@
+{
+  "name": "알바 원고함 · Part-Time Writing Desk",
+  "short_name": "알바원고함",
+  "description": "화·수·목 아르바이트 정기 연재 원고, 당일 수시 요청 업무, 월별 기획안 및 문체 레퍼런스 통합 정독·관리 뷰어",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F3EFE7",
+  "theme_color": "#F3EFE7",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
